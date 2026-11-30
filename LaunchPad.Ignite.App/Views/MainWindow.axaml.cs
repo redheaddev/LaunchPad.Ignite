@@ -1502,6 +1502,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task HandleCommandEnterAsync(
+        MainViewModel viewModel,
+        bool newWindow = false,
+        CommandLaunchMode launchMode = CommandLaunchMode.Normal)
+    {
+        var previousWindowCursor = Cursor;
+        var previousCommandCursor = _commandBox.Cursor;
+        var waitCursor = new Cursor(StandardCursorType.Wait);
+        Cursor = waitCursor;
+        _commandBox.Cursor = waitCursor;
+        try
+        {
+            var executionTask = viewModel.HandleInputKeyAsync(
+                CommandInputKey.Enter,
+                newWindow,
+                launchMode);
+            var inputText = viewModel.CommandInputText;
+            if (_commandBox.IsFocused)
+            {
+                if (!string.Equals(_commandBox.Text, inputText, StringComparison.Ordinal))
+                {
+                    _commandBox.Text = inputText;
+                }
+
+                _commandBox.SelectionStart = inputText.Length;
+                _commandBox.SelectionEnd = inputText.Length;
+                _commandBox.CaretIndex = inputText.Length;
+            }
+
+            await executionTask;
+        }
+        finally
+        {
+            Cursor = previousWindowCursor;
+            _commandBox.Cursor = previousCommandCursor;
+        }
+    }
+
     internal async Task<string?> ShowSecretEntryDialogAsync(SecretEntryWindow dialog)
     {
         _secretDialogIsOpen = true;
@@ -1647,7 +1685,7 @@ public partial class MainWindow : Window
             && e.KeyModifiers.HasFlag(KeyModifiers.Shift)
             && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
         {
-            await viewModel.HandleInputKeyAsync(CommandInputKey.Enter, launchMode: CommandLaunchMode.Elevated);
+            await HandleCommandEnterAsync(viewModel, launchMode: CommandLaunchMode.Elevated);
             e.Handled = true;
             return;
         }
@@ -1669,7 +1707,7 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
         {
-            await viewModel.HandleInputKeyAsync(CommandInputKey.Enter, launchMode: CommandLaunchMode.DifferentUser);
+            await HandleCommandEnterAsync(viewModel, launchMode: CommandLaunchMode.DifferentUser);
             e.Handled = true;
             return;
         }
@@ -1678,14 +1716,14 @@ public partial class MainWindow : Window
             && e.KeyModifiers == KeyModifiers.Shift
             && !viewModel.IsCommandMetadataFilterMode)
         {
-            await viewModel.HandleInputKeyAsync(CommandInputKey.Enter, newWindow: true);
+            await HandleCommandEnterAsync(viewModel, newWindow: true);
             e.Handled = true;
             return;
         }
 
         if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            await viewModel.HandleInputKeyAsync(CommandInputKey.Enter, newWindow: true);
+            await HandleCommandEnterAsync(viewModel, newWindow: true);
             e.Handled = true;
             return;
         }
@@ -1809,7 +1847,15 @@ public partial class MainWindow : Window
         if (inputKey is not null)
         {
             var previousText = viewModel.CommandInputText;
-            await viewModel.HandleInputKeyAsync(inputKey.Value);
+            if (inputKey == CommandInputKey.Enter)
+            {
+                await HandleCommandEnterAsync(viewModel);
+            }
+            else
+            {
+                await viewModel.HandleInputKeyAsync(inputKey.Value);
+            }
+
             var pendingCaretIndex = _pendingCaretIndex;
             _pendingCaretIndex = null;
             e.Handled = true;

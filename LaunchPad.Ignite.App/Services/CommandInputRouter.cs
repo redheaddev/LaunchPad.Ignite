@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using LaunchPad.Ignite.App.Models;
 using LaunchPad.Ignite.App.Services.DirectFiles;
 using LaunchPad.Ignite.Core.Execution;
@@ -31,7 +33,8 @@ public sealed class CommandInputRouter
         string input,
         bool allowDirectExecution,
         bool newWindow,
-        Func<ParsedCommand, bool> supportsNewWindowOption)
+        Func<ParsedCommand, bool> supportsNewWindowOption,
+        Func<ParsedCommand, bool>? supportsWithSecretsOption = null)
     {
         var parseResult = _parser.Parse(input);
         if (allowDirectExecution && _directFilePathHandler.TryOpen(input, out var directFileResult))
@@ -60,18 +63,60 @@ public sealed class CommandInputRouter
             return new CommandInputRoutingResult(parseResult, false, directUrlResult);
         }
 
-        var parsedWithNewWindowOption = false;
-        if (hasNewWindowOption)
+        var hasWithSecretsOption = TryRemoveOption(input, "--with-secrets", out _);
+        var optionFreeInput = hasNewWindowOption ? textWithoutNewWindowOption : input;
+        if (hasWithSecretsOption)
         {
-            var optionFreeParseResult = _parser.Parse(textWithoutNewWindowOption);
-            if (optionFreeParseResult.Status == CommandParseStatus.Valid
-                && supportsNewWindowOption(optionFreeParseResult.ParsedCommand!))
+            TryRemoveOption(optionFreeInput, "--with-secrets", out optionFreeInput);
+        }
+
+        var parsedWithNewWindowOption = false;
+        if (hasNewWindowOption || hasWithSecretsOption)
+        {
+            var optionFreeParseResult = _parser.Parse(optionFreeInput);
+            if (optionFreeParseResult.Status == CommandParseStatus.Valid)
             {
-                parseResult = optionFreeParseResult;
-                parsedWithNewWindowOption = true;
+                var parsedCommand = optionFreeParseResult.ParsedCommand!;
+                if ((!hasNewWindowOption || supportsNewWindowOption(parsedCommand))
+                    && (!hasWithSecretsOption || supportsWithSecretsOption?.Invoke(parsedCommand) == true))
+                {
+                    if (hasWithSecretsOption)
+                    {
+                        var options = new HashSet<string>(parsedCommand.Options, StringComparer.OrdinalIgnoreCase)
+                        {
+                            "--with-secrets"
+                        };
+                        parsedCommand = parsedCommand with { Options = options };
+                    }
+
+                    parseResult = optionFreeParseResult with { ParsedCommand = parsedCommand };
+                    parsedWithNewWindowOption = hasNewWindowOption;
+                }
             }
         }
 
         return new CommandInputRoutingResult(parseResult, parsedWithNewWindowOption, null);
+    }
+
+    private static bool TryRemoveOption(string input, string option, out string textWithoutOption)
+    {
+        var tokens = new CommandLineTokenizer().Tokenize(input)
+            .Where(token => string.Equals(token.Value, option, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(token => token.Start)
+            .ToArray();
+        if (tokens.Length == 0)
+        {
+            textWithoutOption = input;
+            return false;
+        }
+
+        textWithoutOption = input;
+        foreach (var token in tokens)
+        {
+            textWithoutOption = textWithoutOption.Remove(token.Start, token.Length);
+        }
+
+        textWithoutOption = textWithoutOption.Trim();
+        return true;
     }
 }

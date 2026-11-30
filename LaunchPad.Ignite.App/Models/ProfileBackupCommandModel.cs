@@ -40,7 +40,7 @@ public sealed class ProfileBackupCommandModel : IAsyncCommandExecutor
         try
         {
             command.Arguments.TryGetValue("name", out var name);
-            if (!string.Equals(command.Action.Name, "secrets", StringComparison.OrdinalIgnoreCase))
+            if (!command.Options.Contains("--with-secrets"))
             {
                 var profileOnlyBackupPath = _backupService.CreateBackup(name);
                 return new CommandExecutionResult(true, $"Created profile backup '{Path.GetFileName(profileOnlyBackupPath)}'.");
@@ -56,20 +56,30 @@ public sealed class ProfileBackupCommandModel : IAsyncCommandExecutor
                 return new CommandExecutionResult(false, _secretStore.UnavailableReason ?? "Secret storage is unavailable.");
             }
 
-            var password = await _secretEntryDialogService.ShowAsync("Enter master password to encrypt backup secrets", requireConfirmation: false);
-            if (password is null)
+            var masterPassword = await _secretEntryDialogService.ShowAsync(
+                "Verify master password before backing up secrets",
+                requireConfirmation: false);
+            if (masterPassword is null)
             {
                 return new CommandExecutionResult(false, "Profile backup canceled.");
             }
 
-            if (!_secretAccessGate.TryVerifyPassword(password))
+            if (!_secretAccessGate.TryVerifyPassword(masterPassword))
             {
                 return new CommandExecutionResult(false, "The master password is incorrect.");
             }
 
-            if (password.Length < 12)
+            var encryptionPassword = await _secretEntryDialogService.ShowAsync(
+                "Enter a password to encrypt backup secrets",
+                requireConfirmation: true);
+            if (encryptionPassword is null)
             {
-                return new CommandExecutionResult(false, "Use a master password with at least 12 characters to include encrypted secrets.");
+                return new CommandExecutionResult(false, "Profile backup canceled.");
+            }
+
+            if (encryptionPassword.Length < 12)
+            {
+                return new CommandExecutionResult(false, "Use an encryption password with at least 12 characters to include encrypted secrets.");
             }
 
             var secrets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -83,7 +93,7 @@ public sealed class ProfileBackupCommandModel : IAsyncCommandExecutor
                 secrets.Add(secretName, value);
             }
 
-            var backupPath = _backupService.CreateBackup(name, secrets, password);
+            var backupPath = _backupService.CreateBackup(name, secrets, encryptionPassword);
             return new CommandExecutionResult(true, $"Created profile backup '{Path.GetFileName(backupPath)}' with {secrets.Count} encrypted secret(s).");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)

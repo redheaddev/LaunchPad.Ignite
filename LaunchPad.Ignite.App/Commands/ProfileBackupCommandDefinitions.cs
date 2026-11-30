@@ -14,15 +14,12 @@ public static class ProfileBackupCommandDefinitions
             new CommandActionDefinition(
                 "default",
                 "Back up profile files",
-                "backup [name]",
-                "backup",
-                [new CommandArgumentDefinition("name", Optional: true)]),
-            new CommandActionDefinition(
-                "secrets",
-                "Back up profile files and encrypted saved secrets",
-                "backup secrets [name]",
+                "backup [name] [--with-secrets]",
                 "backup",
                 [new CommandArgumentDefinition("name", Optional: true)])
+            {
+                Options = [new CommandOptionDefinition("--with-secrets", "Include encrypted saved secrets.")]
+            }
         ]) { Handler = "profileBackup" };
 
     public static CommandDefinition Restore { get; } = new(

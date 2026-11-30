@@ -35,4 +35,5 @@ public sealed record CommandCompletionState(
 {
     public bool IsListSelectionActive { get; init; }
     public bool IsMultiActionCommandActive { get; init; }
+    public bool IsCommandCompletion { get; init; }
 }

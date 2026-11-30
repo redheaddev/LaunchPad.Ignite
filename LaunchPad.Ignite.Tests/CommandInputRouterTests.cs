@@ -78,6 +78,35 @@ public sealed class CommandInputRouterTests
         Assert.Null(starter.StartInfo);
     }
 
+    [Theory]
+    [InlineData("backup --with-secrets nightly")]
+    [InlineData("backup nightly --with-secrets")]
+    public void WithSecretsOptionWorksBeforeOrAfterBackupName(string input)
+    {
+        var schema = new CommandSchema([], [ProfileBackupCommandDefinitions.Backup]);
+        var router = new CommandInputRouter(
+            new CommandLineParser(
+                new CommandCatalog(schema, ["profileBackup"]),
+                new CommandSchemaValueProvider(schema)),
+            new DirectFilePathHandler(
+                new RecordingProcessStarter(),
+                new WindowsDirectFilePathPlatform(pathProvider: () => string.Empty)),
+            new UrlCommandModel(new RecordingUrlTargetOpener()));
+
+        var result = router.Route(
+            input,
+            allowDirectExecution: false,
+            newWindow: false,
+            supportsNewWindowOption: _ => false,
+            supportsWithSecretsOption: command =>
+                command.Definition.ExecutionHandler == "profileBackup");
+
+        Assert.Equal(CommandParseStatus.Valid, result.ParseResult.Status);
+        Assert.Equal("default", result.ParseResult.ParsedCommand!.Action.Name);
+        Assert.Equal("nightly", result.ParseResult.ParsedCommand.Arguments["name"]);
+        Assert.Contains("--with-secrets", result.ParseResult.ParsedCommand.Options);
+    }
+
     private static CommandInputRouter CreateRouter(
         WindowsDirectFilePathPlatform platform,
         RecordingProcessStarter starter,

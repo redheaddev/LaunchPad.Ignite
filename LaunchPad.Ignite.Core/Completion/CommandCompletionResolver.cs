@@ -152,6 +152,35 @@ internal sealed class CommandCompletionResolver
 
         CommandActionDefinition? action = null;
         var argumentStart = 1;
+        if (!trailingWhitespace
+            && tokens.Count > 1
+            && tokens[^1].Value.StartsWith("--", StringComparison.Ordinal)
+            && !command.Actions.SelectMany(candidate => candidate.Options)
+                .Any(option => string.Equals(option.Name, tokens[^1].Value, StringComparison.OrdinalIgnoreCase)))
+        {
+            var enteredOptions = tokens.Take(tokens.Count - 1)
+                .Select(token => token.Value)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var optionCandidates = command.Actions
+                .SelectMany(candidate => candidate.Options)
+                .Select(option => option.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(option => option.StartsWith(tokens[^1].Value, StringComparison.OrdinalIgnoreCase)
+                    && !enteredOptions.Contains(option))
+                .ToArray();
+            if (optionCandidates.Length > 0)
+            {
+                return new CompletionResolution(
+                    CompletionKind.Argument,
+                    tokens[^1].Value,
+                    tokens[^1].Start,
+                    optionCandidates,
+                    false,
+                    ListSelectionMode.Single,
+                    true,
+                    false);
+            }
+        }
 
         if (!hasDefault)
         {

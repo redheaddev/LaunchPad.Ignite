@@ -7,7 +7,10 @@ public sealed class SystemProcessStarter : IProcessStarter
 {
     public void Start(ProcessStartInfo startInfo)
     {
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Unable to start process '{startInfo.FileName}'.");
+        using var process = StartAndGetProcess(startInfo);
     }
+
+    public Process StartAndGetProcess(ProcessStartInfo startInfo)
+        => Process.Start(startInfo)
+            ?? throw new InvalidOperationException($"Unable to start process '{startInfo.FileName}'.");
 }

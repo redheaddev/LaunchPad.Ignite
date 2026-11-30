@@ -775,6 +775,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MiniUsageStatusText))]
     private string _statusMessage = "Start typing to see commands";
+    private long _statusMessageVersion;
 
     public double ClipboardExpiryProgress { get; private set; }
 
@@ -1227,6 +1228,24 @@ public partial class MainViewModel : ViewModelBase
 
         if (key == CommandInputKey.Enter)
         {
+            var enterHistorySuggestions = GetHistorySuggestions(CommandText);
+            var enterSelectedHistoryCompletion = !string.IsNullOrEmpty(CompletionGhostText)
+                && _highlightedCompletionIndex >= 0
+                && _highlightedCompletionIndex < enterHistorySuggestions.Count
+                && CompletionItems.Any(item =>
+                    item.IsHighlighted
+                    && item.DisplayText.StartsWith($"{HistoryIcon} ", StringComparison.Ordinal));
+            if (enterSelectedHistoryCompletion)
+            {
+                CommandText = enterHistorySuggestions[_highlightedCompletionIndex].CommandText;
+            }
+            else if (_completionSession.State.IsCommandCompletion
+                && !string.IsNullOrEmpty(CompletionGhostText)
+                && !string.IsNullOrEmpty(_completionSession.State.GhostText))
+            {
+                ApplyCompletionState(_completionSession.HandleKey(CommandInputKey.Tab));
+            }
+
             if (_definitionManagementCommandModel.Handles(CommandText))
             {
                 return await ExecuteCommandAsync(newWindow, launchMode);
@@ -2770,7 +2789,8 @@ public sealed record CompletionOptionViewModel(
             expandedText,
             allowDirectExecution: launchMode == CommandLaunchMode.Normal,
             newWindow,
-            SupportsNewWindowOption);
+            SupportsNewWindowOption,
+            SupportsWithSecretsOption);
         if (routing.ExecutionResult is { } directExecutionResult)
         {
             SetStatusMessage(directExecutionResult.Message);
@@ -2834,6 +2854,12 @@ public sealed record CompletionOptionViewModel(
             return false;
         }
 
+        if (_commandExecutors.TryGetValue(executionHandler, out var shellExecutor)
+            && shellExecutor is ShellCommandModel executableShell)
+        {
+            return await ExecuteShellCommandAsync(executableShell, parsedCommand, launchMode);
+        }
+
         CommandExecutionResult executionResult;
         if (string.Equals(executionHandler, "secret", StringComparison.OrdinalIgnoreCase))
         {
@@ -2848,7 +2874,7 @@ public sealed record CompletionOptionViewModel(
                 ExtensionCommandModel extensionCommandModel => await extensionCommandModel.ExecuteAsync(parsedCommand),
                 VariableCommandModel variableCommandModel => await variableCommandModel.ExecuteAsync(parsedCommand),
                 UrlCommandModel urlCommandModel => urlCommandModel.Execute(parsedCommand, newWindow || parsedWithNewWindowOption),
-                ShellCommandModel shellCommandModel => shellCommandModel.Execute(parsedCommand, launchMode),
+                ShellCommandModel shellCommandModel => await shellCommandModel.ExecuteAsync(parsedCommand, launchMode),
                 _ => commandExecutor.Execute(parsedCommand)
             };
         }
@@ -2896,8 +2922,41 @@ public sealed record CompletionOptionViewModel(
         return true;
     }
 
+    private async Task<bool> ExecuteShellCommandAsync(
+        ShellCommandModel shellCommandModel,
+        ParsedCommand parsedCommand,
+        CommandLaunchMode launchMode)
+    {
+        var startedStatusVersion = -1L;
+        var result = await shellCommandModel.ExecuteAsync(
+            parsedCommand,
+            launchMode,
+            onStarted: message =>
+            {
+                SetStatusMessage(message);
+                startedStatusVersion = _statusMessageVersion;
+                CommandText = string.Empty;
+            },
+            onReadinessUpdated: message =>
+            {
+                if (_statusMessageVersion == startedStatusVersion)
+                {
+                    SetStatusMessage(message);
+                }
+            });
+
+        if (!result.Succeeded)
+        {
+            SetStatusMessage(result.Message);
+            return false;
+        }
+
+        return true;
+    }
+
     private void SetStatusMessage(string message, bool isValueOutput = false)
     {
+        _statusMessageVersion++;
         IsValueOutput = isValueOutput;
         StatusMessage = message;
         RefreshClipboardExpiry();
@@ -3000,7 +3059,8 @@ public sealed record CompletionOptionViewModel(
             expandedText,
             allowDirectExecution: launchMode == CommandLaunchMode.Normal,
             newWindow,
-            SupportsNewWindowOption);
+            SupportsNewWindowOption,
+            SupportsWithSecretsOption);
         if (routing.ExecutionResult is { } directExecutionResult)
         {
             SetStatusMessage(directExecutionResult.Message);
@@ -3044,6 +3104,12 @@ public sealed record CompletionOptionViewModel(
             return false;
         }
 
+        if (_commandExecutors.TryGetValue(executionHandler, out var shellExecutor)
+            && shellExecutor is ShellCommandModel executableShell)
+        {
+            return await ExecuteShellCommandAsync(executableShell, parsedCommand, launchMode);
+        }
+
         CommandExecutionResult executionResult;
         if (string.Equals(executionHandler, "secret", StringComparison.OrdinalIgnoreCase))
         {
@@ -3058,7 +3124,7 @@ public sealed record CompletionOptionViewModel(
                 ExtensionCommandModel extensionCommandModel => await extensionCommandModel.ExecuteAsync(parsedCommand),
                 VariableCommandModel variableCommandModel => await variableCommandModel.ExecuteAsync(parsedCommand),
                 UrlCommandModel urlCommandModel => urlCommandModel.Execute(parsedCommand, newWindow || parsedWithNewWindowOption),
-                ShellCommandModel shellCommandModel => shellCommandModel.Execute(parsedCommand, launchMode),
+                ShellCommandModel shellCommandModel => await shellCommandModel.ExecuteAsync(parsedCommand, launchMode),
                 _ => commandExecutor.Execute(parsedCommand)
             };
         }
@@ -3092,5 +3158,10 @@ public sealed record CompletionOptionViewModel(
             || (_asyncCommandExecutors.TryGetValue(executionHandler, out var executor)
                 && executor is IAsyncCommandExecutorWithLaunchOptions);
     }
+
+    private static bool SupportsWithSecretsOption(ParsedCommand command)
+        => string.Equals(command.Definition.ExecutionHandler, "profileBackup", StringComparison.OrdinalIgnoreCase)
+            && command.Action.Options.Any(option =>
+                string.Equals(option.Name, "--with-secrets", StringComparison.OrdinalIgnoreCase));
 
 }

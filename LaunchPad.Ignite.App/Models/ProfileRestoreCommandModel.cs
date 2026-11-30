@@ -77,18 +77,28 @@ public sealed class ProfileRestoreCommandModel : IAsyncCommandExecutor
                     return new CommandExecutionResult(false, _secretStore.UnavailableReason ?? "Secret storage is unavailable.");
                 }
 
-                var password = await _secretEntryDialogService.ShowAsync("Enter master password to restore backup secrets", requireConfirmation: false);
-                if (password is null)
+                var masterPassword = await _secretEntryDialogService.ShowAsync(
+                    "Verify master password before restoring backup secrets",
+                    requireConfirmation: false);
+                if (masterPassword is null)
                 {
                     return new CommandExecutionResult(false, "Profile restore canceled while unlocking backup secrets.");
                 }
 
-                if (!_secretAccessGate.TryVerifyPassword(password))
+                if (!_secretAccessGate.TryVerifyPassword(masterPassword))
                 {
                     return new CommandExecutionResult(false, "The master password is incorrect.");
                 }
 
-                secrets = _backupService.ReadSecrets(backupPath, password);
+                var encryptionPassword = await _secretEntryDialogService.ShowAsync(
+                    "Enter the backup encryption password",
+                    requireConfirmation: false);
+                if (encryptionPassword is null)
+                {
+                    return new CommandExecutionResult(false, "Profile restore canceled while unlocking backup secrets.");
+                }
+
+                secrets = _backupService.ReadSecrets(backupPath, encryptionPassword);
             }
 
             var skippedSecretCount = 0;

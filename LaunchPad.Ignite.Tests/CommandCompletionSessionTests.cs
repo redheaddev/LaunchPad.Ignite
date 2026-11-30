@@ -20,10 +20,12 @@ public class CommandCompletionSessionTests
 
         var commandState = session.UpdateInputText("pipe");
         Assert.Equal("line", commandState.GhostText);
+        Assert.True(commandState.IsCommandCompletion);
 
         var argumentState = session.HandleKey(CommandInputKey.Tab);
         Assert.Equal("pipeline ", argumentState.InputText);
         Assert.Equal("claims", argumentState.GhostText);
+        Assert.False(argumentState.IsCommandCompletion);
 
         session.UpdateInputText("pipeline cl");
         var projectState = session.HandleKey(CommandInputKey.Tab);
@@ -68,6 +70,32 @@ public class CommandCompletionSessionTests
         var acceptedCommand = session.HandleKey(CommandInputKey.Tab);
         Assert.Equal("windows:control-panel ", acceptedCommand.InputText);
         Assert.Equal(["programs", "network"], acceptedCommand.Items.Select(item => item.Value));
+    }
+
+    [Fact]
+    public void BackupSuggestsWithSecretsFlagAction()
+    {
+        var schema = new CommandSchema([], [ProfileBackupCommandDefinitions.Backup]);
+        var session = new CommandCompletionSession(
+            new CommandCatalog(schema, ["profileBackup"]),
+            new CommandSchemaValueProvider(schema));
+
+        var state = session.UpdateInputText("backup --");
+
+        Assert.Equal(["--with-secrets"], state.Items.Select(item => item.Value));
+        var afterNameState = session.UpdateInputText("backup nightly --");
+        Assert.Equal(["--with-secrets"], afterNameState.Items.Select(item => item.Value));
+    }
+
+    [Fact]
+    public void BackupUsageShowsWithSecretsForm()
+    {
+        var viewModel = new LaunchPad.Ignite.App.ViewModels.MainViewModel
+        {
+            CommandText = "backup "
+        };
+
+        Assert.Contains("backup [name] [--with-secrets]", viewModel.UsageText);
     }
 
     [Fact]

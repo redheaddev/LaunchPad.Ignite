@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using LaunchPad.Ignite.App.Commands;
 using LaunchPad.Ignite.App.Models;
 using LaunchPad.Ignite.App.Services;
+using LaunchPad.Ignite.App.Services.ProcessWindowReadiness;
 using LaunchPad.Ignite.App.Services.Profiles;
 using LaunchPad.Ignite.App.Services.UrlTargets;
 using LaunchPad.Ignite.App.Services.Themes;
@@ -709,6 +710,36 @@ public class CommandModelTests
         Assert.Contains("not found", result.Message);
     }
 
+    [Theory]
+    [InlineData(ProcessWindowReadinessStatus.VisibleWindowFound, "Elapsed: 1.3s")]
+    [InlineData(ProcessWindowReadinessStatus.ProcessExited, "Process exited before a visible window appeared (1.3s).")]
+    [InlineData(ProcessWindowReadinessStatus.TimedOut, "No visible window appeared within 15s.")]
+    public async Task ShellCommandModelReportsWindowReadinessWithoutFailingLaunch(
+        ProcessWindowReadinessStatus status,
+        string expectedMessage)
+    {
+        var action = new CommandActionDefinition("default", "", "", "editor.exe", []);
+        var command = new CommandDefinition("editor", "shell", "", [action]);
+        var starter = new RecordingProcessStarter(returnProcessHandle: true);
+        var monitor = new FixedProcessWindowReadinessMonitor(
+            new ProcessWindowReadinessResult(status, TimeSpan.FromSeconds(1.25)));
+        var model = new ShellCommandModel(starter, monitor);
+        var statusMessages = new List<string>();
+
+        var result = await model.ExecuteAsync(
+            new ParsedCommand(command, action, new Dictionary<string, string>()),
+            CommandLaunchMode.Normal,
+            statusMessages.Add,
+            statusMessages.Add);
+
+        Assert.True(result.Succeeded);
+        Assert.Contains(expectedMessage, result.Message);
+        Assert.Equal(
+            new[] { "Started: editor.exe", $"Started: editor.exe | {expectedMessage}" },
+            statusMessages);
+        Assert.Equal(TimeSpan.FromSeconds(15), monitor.Timeout);
+    }
+
     [Fact]
     public void EditCommandModelRequestsEditorWithOptionalCommandName()
     {
@@ -788,10 +819,12 @@ public class CommandModelTests
     private sealed class RecordingProcessStarter : IProcessStarter
     {
         private readonly Exception? _exception;
+        private readonly bool _returnProcessHandle;
 
-        public RecordingProcessStarter(Exception? exception = null)
+        public RecordingProcessStarter(Exception? exception = null, bool returnProcessHandle = false)
         {
             _exception = exception;
+            _returnProcessHandle = returnProcessHandle;
         }
 
         public ProcessStartInfo? StartInfo { get; private set; }
@@ -803,6 +836,26 @@ public class CommandModelTests
             {
                 throw _exception;
             }
+        }
+
+        public Process? StartAndGetProcess(ProcessStartInfo startInfo)
+        {
+            Start(startInfo);
+            return _returnProcessHandle ? Process.GetCurrentProcess() : null;
+        }
+    }
+
+    private sealed class FixedProcessWindowReadinessMonitor(
+        ProcessWindowReadinessResult result) : IProcessWindowReadinessMonitor
+    {
+        public TimeSpan? Timeout { get; private set; }
+
+        public Task<ProcessWindowReadinessResult> WaitForVisibleWindowAsync(
+            Process process,
+            TimeSpan timeout)
+        {
+            Timeout = timeout;
+            return Task.FromResult(result);
         }
     }
 

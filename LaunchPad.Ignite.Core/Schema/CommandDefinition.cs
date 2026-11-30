@@ -126,7 +126,10 @@ public sealed record CommandActionDefinition(
     public string? KeyboardShortcut { get; init; }
     public bool ExecuteOnKeyboardShortcut { get; init; }
     public bool AllowAdditionalNamedArguments { get; init; }
+    public IReadOnlyList<CommandOptionDefinition> Options { get; init; } = [];
 }
+
+public sealed record CommandOptionDefinition(string Name, string Description);
 
 public sealed record CommandArgumentDefinition(
     string Name,

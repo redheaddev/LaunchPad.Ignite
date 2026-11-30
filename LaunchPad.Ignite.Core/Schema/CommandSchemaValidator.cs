@@ -224,11 +224,28 @@ public sealed class CommandSchemaValidator
             }
 
             var actionNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var optionNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var action in command.Actions)
             {
                 if (string.IsNullOrWhiteSpace(action.Name) || !actionNames.Add(action.Name))
                 {
                     errors.Add($"Action name '{action.Name}' in command '{command.Name}' is empty or duplicated.");
+                }
+
+                foreach (var option in action.Options)
+                {
+                    if (string.IsNullOrWhiteSpace(option.Name)
+                        || option.Name.Length <= 2
+                        || !option.Name.StartsWith("--", StringComparison.Ordinal)
+                        || !optionNames.Add(option.Name))
+                    {
+                        errors.Add($"Option '{option.Name}' in command '{command.Name}' is invalid or duplicated.");
+                    }
+
+                    if (string.IsNullOrWhiteSpace(option.Description))
+                    {
+                        errors.Add($"Option '{option.Name}' in command '{command.Name}' requires a description.");
+                    }
                 }
 
                 if (action.KeyboardShortcut is not null)

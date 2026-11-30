@@ -620,7 +620,8 @@ public sealed class CommandCompletionSession
             CaretIndex: _caretIndex)
         {
             IsListSelectionActive = _resolution.IsChecklist,
-            IsMultiActionCommandActive = IsWithinMultiActionCommand()
+            IsMultiActionCommandActive = IsWithinMultiActionCommand(),
+            IsCommandCompletion = _resolution.Kind == CompletionKind.Command
         };
     }
 
