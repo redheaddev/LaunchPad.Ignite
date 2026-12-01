@@ -753,6 +753,10 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private string _completionGhostText = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMathPreview))]
+    private string _mathPreview = string.Empty;
+
     private string _commandExpansionPreview = string.Empty;
 
     [ObservableProperty]
@@ -884,6 +888,8 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public bool HasUsageText => !string.IsNullOrEmpty(UsageText);
+
+    public bool HasMathPreview => !string.IsNullOrEmpty(MathPreview);
 
     public string MiniUsageStatusText
     {
@@ -1632,6 +1638,7 @@ public partial class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsCommandTextEmpty));
         OnPropertyChanged(nameof(ShowCommandPlaceholder));
+        UpdateMathPreview(value);
         if (_syncingInput)
         {
             UpdateCommandExpansionPreview(value);
@@ -1678,6 +1685,7 @@ public partial class MainViewModel : ViewModelBase
             return;
         }
 
+        UpdateMathPreview(value);
         _historySuggestionCycler.Reset();
         _isHistoryPathStepping = false;
         var filterInput = CommandMetadataFilter.ParseInput(value);
@@ -1750,6 +1758,20 @@ public partial class MainViewModel : ViewModelBase
         _syncingInput = true;
         CommandText = commandText;
         _syncingInput = false;
+    }
+
+    private void UpdateMathPreview(string commandText)
+    {
+        if (MathExpressionParser.TryParse(commandText, out var expression)
+            && !string.IsNullOrWhiteSpace(expression)
+            && MathExpressionParser.TryEvaluate(expression, out var value))
+        {
+            MathPreview = value.ToString("G", CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            MathPreview = string.Empty;
+        }
     }
 
     private void SyncCommandInputText(string commandText)

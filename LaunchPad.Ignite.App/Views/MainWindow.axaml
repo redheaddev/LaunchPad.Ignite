@@ -191,11 +191,20 @@
                                    FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" />
                     </Grid>
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6"
-                                IsVisible="{Binding HasCommandExpansionPreview}" Margin="0,0,0,8">
-                        <TextBlock Text="Expanded:" Foreground="{DynamicResource ThemeMutedText}" FontSize="12" />
-                        <TextBlock Text="{Binding CommandExpansionPreview}" Foreground="{DynamicResource ThemeAccent}"
-                                   FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap" />
+                    <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,8">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6"
+                              IsVisible="{Binding HasMathPreview}">
+                            <TextBlock Text="Result:" Foreground="{DynamicResource ThemeMutedText}" FontSize="12" />
+                            <TextBlock Grid.Column="1" Text="{Binding MathPreview}"
+                                       Foreground="{DynamicResource ThemeAccent}"
+                                       FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="NoWrap" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="6"
+                                    IsVisible="{Binding HasCommandExpansionPreview}">
+                            <TextBlock Text="Expanded:" Foreground="{DynamicResource ThemeMutedText}" FontSize="12" />
+                            <TextBlock Text="{Binding CommandExpansionPreview}" Foreground="{DynamicResource ThemeAccent}"
+                                       FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap" />
+                        </StackPanel>
                     </StackPanel>
                     <Grid Grid.Row="3" RowDefinitions="Auto,*" IsVisible="{Binding HasCompletionOptions}">
                         <TextBlock Text="{Binding CompletionPositionText}" HorizontalAlignment="Right"
