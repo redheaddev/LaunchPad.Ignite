@@ -333,6 +333,25 @@ public class DirectFilePathTests
     }
 
     [Fact]
+    public void TryOpenOpensUncDirectoryPathEvenWhenDirectoryCheckFails()
+    {
+        var starter = new RecordingProcessStarter();
+        const string path = @"\\bolwebc01prod\webs\dist\qa\";
+        var handler = new DirectFilePathHandler(
+            starter,
+            new WindowsDirectFilePathPlatform(),
+            fileExists: _ => false,
+            directoryExists: _ => false);
+
+        var handled = handler.TryOpen(path, out var result);
+
+        Assert.True(handled);
+        Assert.True(result.Succeeded);
+        Assert.Equal("Opened folder.", result.Message);
+        Assert.Equal([path], starter.StartInfo!.ArgumentList);
+    }
+
+    [Fact]
     public void TryOpenReportsMissingDirectPath()
     {
         var starter = new RecordingProcessStarter();
@@ -385,6 +404,25 @@ public class DirectFilePathTests
                 : new LinuxDirectFilePathPlatform(),
             fileExists: _ => false,
             directoryExists: candidate => candidate == path,
+            terminalLauncher: terminal);
+
+        var handled = handler.TryOpenInTerminal(path, out var result);
+
+        Assert.True(handled);
+        Assert.True(result.Succeeded);
+        Assert.Equal(path, terminal.WorkingDirectory);
+    }
+
+    [Fact]
+    public void TryOpenInTerminalOpensUncDirectoryPathWhenDirectoryCheckFails()
+    {
+        var terminal = new RecordingTerminalLauncher();
+        const string path = @"\\bolwebc01prod\webs\dist\qa\";
+        var handler = new DirectFilePathHandler(
+            new RecordingProcessStarter(),
+            new WindowsDirectFilePathPlatform(),
+            fileExists: _ => false,
+            directoryExists: _ => false,
             terminalLauncher: terminal);
 
         var handled = handler.TryOpenInTerminal(path, out var result);

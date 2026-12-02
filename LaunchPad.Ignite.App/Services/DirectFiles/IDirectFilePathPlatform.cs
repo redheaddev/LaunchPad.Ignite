@@ -15,7 +15,7 @@ public interface IDirectFilePathPlatform
 
     bool IsPathPrefix(string path, string prefix);
 
-    bool IsUncServerRoot(string path);
+    bool IsUncDirectoryPathHint(string path);
 
     ProcessStartInfo CreateOpenPathStartInfo(string path, bool isDirectory);
 

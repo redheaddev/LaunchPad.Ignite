@@ -64,7 +64,7 @@ public sealed class DirectFilePathHandler
             return false;
         }
 
-        var isDirectory = _platform.IsUncServerRoot(path) || _directoryExists(path);
+        var isDirectory = _platform.IsUncDirectoryPathHint(path) || _directoryExists(path);
         if (!isDirectory && !_fileExists(path))
         {
             result = new CommandExecutionResult(false, $"Path '{path}' does not exist.");
@@ -165,7 +165,7 @@ public sealed class DirectFilePathHandler
             return false;
         }
 
-        var isDirectory = _directoryExists(path);
+        var isDirectory = _platform.IsUncDirectoryPathHint(path) || _directoryExists(path);
         if (!isDirectory && !_fileExists(path))
         {
             result = new CommandExecutionResult(false, $"Path '{path}' does not exist.");

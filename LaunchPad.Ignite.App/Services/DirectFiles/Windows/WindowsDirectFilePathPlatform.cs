@@ -154,10 +154,19 @@ public sealed class WindowsDirectFilePathPlatform : IDirectFilePathPlatform
     public bool IsPathPrefix(string path, string prefix)
         => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
-    public bool IsUncServerRoot(string path)
-        => path.StartsWith(@"\\", StringComparison.Ordinal)
-            && path.Length > 2
-            && path.IndexOf('\\', 2) < 0;
+    public bool IsUncDirectoryPathHint(string path)
+    {
+        if (!path.StartsWith(@"\\", StringComparison.Ordinal) || path.Length <= 2)
+        {
+            return false;
+        }
+
+        var serverSeparatorIndex = path.IndexOf('\\', 2);
+        return serverSeparatorIndex < 0
+            || path.EndsWith('\\')
+            || path.EndsWith('/')
+            || path.IndexOf('\\', serverSeparatorIndex + 1) < 0;
+    }
 
     public bool TryCreateLaunchApplicationStartInfo(
         string path,
