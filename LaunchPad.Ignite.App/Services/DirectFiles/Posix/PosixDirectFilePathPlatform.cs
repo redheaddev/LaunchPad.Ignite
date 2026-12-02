@@ -107,6 +107,8 @@ public abstract class PosixDirectFilePathPlatform : IDirectFilePathPlatform
     public bool IsPathPrefix(string path, string prefix)
         => path.StartsWith(prefix, StringComparison.Ordinal);
 
+    public bool IsUncServerRoot(string path) => false;
+
     public virtual bool TryCreateLaunchApplicationStartInfo(
         string path,
         bool isDirectory,

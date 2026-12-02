@@ -315,6 +315,24 @@ public class DirectFilePathTests
     }
 
     [Fact]
+    public void TryOpenOpensUncServerRootInExplorer()
+    {
+        var starter = new RecordingProcessStarter();
+        var handler = new DirectFilePathHandler(
+            starter,
+            new WindowsDirectFilePathPlatform(),
+            fileExists: _ => false,
+            directoryExists: _ => false);
+
+        var handled = handler.TryOpen(@"\\tfsbld12prod", out var result);
+
+        Assert.True(handled);
+        Assert.True(result.Succeeded);
+        Assert.Equal("Opened folder.", result.Message);
+        Assert.Equal([@"\\tfsbld12prod"], starter.StartInfo!.ArgumentList);
+    }
+
+    [Fact]
     public void TryOpenReportsMissingDirectPath()
     {
         var starter = new RecordingProcessStarter();
