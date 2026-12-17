@@ -12,6 +12,17 @@ public sealed record HelpExtensionShortcutGroup(string ExtensionId, IReadOnlyLis
 public sealed class HelpViewModel
 {
     public IReadOnlyList<HelpKeyboardShortcut> KeyboardShortcuts { get; }
+    public IReadOnlyList<HelpKeyboardShortcut> EnterKeyboardShortcuts { get; } =
+    [
+        new("Enter", "Runs using the configured ghost-text behavior (Settings > General > Accept ghost text on Enter)."),
+        new("Shift+Enter", "Inverts the ghost-text behavior; opens a selected file path in a terminal instead."),
+        new("Ctrl+Enter", "Runs in a new window where supported."),
+        new("Ctrl+Shift+Enter", "Runs in a new window with the ghost-text behavior inverted."),
+        new("Alt+Enter", "Runs as another user."),
+        new("Alt+Shift+Enter", "Runs as another user with the ghost-text behavior inverted."),
+        new("Ctrl+Alt+Enter", "Runs elevated."),
+        new("Ctrl+Alt+Shift+Enter", "Runs elevated with the ghost-text behavior inverted.")
+    ];
     public IReadOnlyList<HelpKeyboardShortcut> CommandInputKeyboardShortcuts { get; } =
     [
         new("Right Arrow", "Accepts the highlighted completion or advances to the next segment when selecting a file path."),
@@ -22,10 +33,6 @@ public sealed class HelpViewModel
         new("Ctrl+A", "Selects all values in a multiple-selection checklist."),
         new("Ctrl+D", "Clears all values in a multiple-selection checklist."),
         new("Space", "Exits a multiple-selection checklist."),
-        new("Enter", "Runs a complete command."),
-        new("Alt+Enter", "Runs the command as another user."),
-        new("Ctrl+Shift+Enter", "Runs the command elevated."),
-        new("Shift+Enter", "Opens a selected file path in a terminal."),
         new("Escape", "Closes the active dialog or dismisses the launcher.")
     ];
     public IReadOnlyList<HelpKeyboardShortcut> CommandKeyboardShortcuts { get; }
@@ -50,11 +57,7 @@ public sealed class HelpViewModel
             new("Ctrl+M", "Toggle main / mini mode")
         };
         var commandShortcuts = new List<HelpKeyboardShortcut>();
-        var urlCommandShortcuts = new List<HelpKeyboardShortcut>
-        {
-            new("Ctrl+Enter", "Runs the URL command in a new window where supported."),
-            new("Shift+Enter", "Runs the URL command in a new window where supported, unless a file path is selected.")
-        };
+        var urlCommandShortcuts = new List<HelpKeyboardShortcut>();
         var extensionShortcuts = new Dictionary<string, List<HelpKeyboardShortcut>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var command in commands)

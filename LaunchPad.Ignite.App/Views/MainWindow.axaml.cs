@@ -15,6 +15,7 @@ using System.ComponentModel;
 using System.Collections.Generic;
 using LaunchPad.Ignite.App.Models;
 using LaunchPad.Ignite.App.Services;
+using LaunchPad.Ignite.App.Services.Completion;
 using LaunchPad.Ignite.App.Services.DirectFiles;
 using LaunchPad.Ignite.App.Services.Hotkeys;
 using LaunchPad.Ignite.App.Services.Macros;
@@ -1505,7 +1506,8 @@ public partial class MainWindow : Window
     private async Task HandleCommandEnterAsync(
         MainViewModel viewModel,
         bool newWindow = false,
-        CommandLaunchMode launchMode = CommandLaunchMode.Normal)
+        CommandLaunchMode launchMode = CommandLaunchMode.Normal,
+        bool invertCompletion = false)
     {
         var previousWindowCursor = Cursor;
         var previousCommandCursor = _commandBox.Cursor;
@@ -1517,7 +1519,8 @@ public partial class MainWindow : Window
             var executionTask = viewModel.HandleInputKeyAsync(
                 CommandInputKey.Enter,
                 newWindow,
-                launchMode);
+                launchMode,
+                invertCompletion);
             var inputText = viewModel.CommandInputText;
             if (_commandBox.IsFocused)
             {
@@ -1681,16 +1684,6 @@ public partial class MainWindow : Window
         }
 
         if (e.Key == Key.Enter
-            && e.KeyModifiers.HasFlag(KeyModifiers.Control)
-            && e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
-        {
-            await HandleCommandEnterAsync(viewModel, launchMode: CommandLaunchMode.Elevated);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Enter
             && e.KeyModifiers == KeyModifiers.Shift
             && !viewModel.IsCommandMetadataFilterMode
             && DirectFilePathSelection.TryGetPath(
@@ -1705,25 +1698,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt)
+        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Meta))
         {
-            await HandleCommandEnterAsync(viewModel, launchMode: CommandLaunchMode.DifferentUser);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Enter
-            && e.KeyModifiers == KeyModifiers.Shift
-            && !viewModel.IsCommandMetadataFilterMode)
-        {
-            await HandleCommandEnterAsync(viewModel, newWindow: true);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control))
-        {
-            await HandleCommandEnterAsync(viewModel, newWindow: true);
+            var options = CommandEnterBehavior.GetOptions(e.KeyModifiers);
+            await HandleCommandEnterAsync(viewModel, options.NewWindow, options.LaunchMode, options.InvertCompletion);
             e.Handled = true;
             return;
         }

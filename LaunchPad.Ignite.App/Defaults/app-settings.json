@@ -1,6 +1,15 @@
 {
   "settings": [
     {
+      "name": "acceptGhostTextOnEnter",
+      "namespace": "app",
+      "label": "Accept ghost text on Enter",
+      "description": "Include the suggested ghost text when running a command. Hold Shift to use the opposite behavior for one launch.",
+      "defaultValue": "On",
+      "type": "select",
+      "options": ["Off", "On"]
+    },
+    {
       "name": "startMinimized",
       "namespace": "app",
       "label": "Start minimized",

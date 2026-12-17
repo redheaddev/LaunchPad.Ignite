@@ -46,16 +46,17 @@ public class HelpViewModelTests
 
         Assert.Contains(helpViewModel.KeyboardShortcuts, shortcut =>
             shortcut.Shortcut == "Ctrl+H" && shortcut.Description == "Open Help");
-        Assert.Contains(helpViewModel.CommandInputKeyboardShortcuts, shortcut =>
-            shortcut.Shortcut == "Ctrl+Shift+Enter" && shortcut.Description.Contains("elevated", StringComparison.Ordinal));
-        Assert.DoesNotContain(helpViewModel.CommandInputKeyboardShortcuts, shortcut =>
-            shortcut.Shortcut == "Alt+Shift+Enter");
-        Assert.DoesNotContain(helpViewModel.CommandInputKeyboardShortcuts, shortcut =>
-            shortcut.Shortcut == "Ctrl+Enter");
-        Assert.Contains(helpViewModel.UrlCommandKeyboardShortcuts, shortcut =>
+        Assert.Contains(helpViewModel.EnterKeyboardShortcuts, shortcut =>
+            shortcut.Shortcut == "Ctrl+Alt+Enter" && shortcut.Description.Contains("elevated", StringComparison.Ordinal));
+        Assert.Contains(helpViewModel.EnterKeyboardShortcuts, shortcut =>
             shortcut.Shortcut == "Ctrl+Enter" && shortcut.Description.Contains("new window", StringComparison.Ordinal));
-        Assert.Contains(helpViewModel.UrlCommandKeyboardShortcuts, shortcut =>
-            shortcut.Shortcut == "Shift+Enter" && shortcut.Description.Contains("new window", StringComparison.Ordinal));
+        Assert.Contains(helpViewModel.EnterKeyboardShortcuts, shortcut =>
+            shortcut.Shortcut == "Ctrl+Shift+Enter" && shortcut.Description.Contains("inverted", StringComparison.Ordinal));
+        Assert.Contains(helpViewModel.EnterKeyboardShortcuts, shortcut =>
+            shortcut.Shortcut == "Alt+Shift+Enter" && shortcut.Description.Contains("inverted", StringComparison.Ordinal));
+        Assert.Contains(helpViewModel.EnterKeyboardShortcuts, shortcut =>
+            shortcut.Shortcut == "Ctrl+Alt+Shift+Enter" && shortcut.Description.Contains("inverted", StringComparison.Ordinal));
+        Assert.Empty(helpViewModel.UrlCommandKeyboardShortcuts);
         Assert.Contains(helpViewModel.CommandKeyboardShortcuts, shortcut =>
             shortcut.Shortcut == "Ctrl+L" && shortcut.Description.Contains("secret toggle", StringComparison.Ordinal));
         var toolsExtensionShortcuts = helpViewModel.ExtensionShortcutGroups

@@ -1201,7 +1201,8 @@ public partial class MainViewModel : ViewModelBase
     public async Task<bool> HandleInputKeyAsync(
         CommandInputKey key,
         bool newWindow = false,
-        CommandLaunchMode launchMode = CommandLaunchMode.Normal)
+        CommandLaunchMode launchMode = CommandLaunchMode.Normal,
+        bool invertCompletion = false)
     {
         if (key is CommandInputKey.Enter or CommandInputKey.Escape or CommandInputKey.Clear)
         {
@@ -1234,8 +1235,9 @@ public partial class MainViewModel : ViewModelBase
 
         if (key == CommandInputKey.Enter)
         {
+            var acceptGhostText = CommandEnterBehavior.AcceptGhostText(_profileSettingsStore, invertCompletion);
             var enterHistorySuggestions = GetHistorySuggestions(CommandText);
-            var enterSelectedHistoryCompletion = !string.IsNullOrEmpty(CompletionGhostText)
+            var enterSelectedHistoryCompletion = acceptGhostText && !string.IsNullOrEmpty(CompletionGhostText)
                 && _highlightedCompletionIndex >= 0
                 && _highlightedCompletionIndex < enterHistorySuggestions.Count
                 && CompletionItems.Any(item =>
@@ -1245,11 +1247,9 @@ public partial class MainViewModel : ViewModelBase
             {
                 CommandText = enterHistorySuggestions[_highlightedCompletionIndex].CommandText;
             }
-            else if (_completionSession.State.IsCommandCompletion
-                && !string.IsNullOrEmpty(CompletionGhostText)
-                && !string.IsNullOrEmpty(_completionSession.State.GhostText))
+            else if (!TryGetShortcutFilter(CommandText, out _))
             {
-                ApplyCompletionState(_completionSession.HandleKey(CommandInputKey.Tab));
+                CommandText = CommandEnterBehavior.GetSubmittedText(CommandText, CompletionGhostText, acceptGhostText);
             }
 
             if (_definitionManagementCommandModel.Handles(CommandText))
@@ -1257,7 +1257,7 @@ public partial class MainViewModel : ViewModelBase
                 return await ExecuteCommandAsync(newWindow, launchMode);
             }
 
-            if (TryGetShortcutFilter(CommandText, out _))
+            if (acceptGhostText && TryGetShortcutFilter(CommandText, out _))
             {
                 var matchingShortcuts = GetShortcutSuggestions(CommandText);
                 if (matchingShortcuts.Count == 0)

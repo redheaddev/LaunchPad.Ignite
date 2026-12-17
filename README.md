@@ -22,7 +22,7 @@ Run the installer for a per-user installation. The installer can optionally crea
 
 ## Use
 
-Launch the app and start typing to search available commands. Press **Enter** to run the highlighted command. Use **Tab** or **Right Arrow** to accept a completion, and **Esc** to close the launcher. The default activation shortcut is **Alt+Space**.
+Launch the app and start typing to search available commands. **Enter** runs the typed line with its ghost text by default; change this under **Settings > General > Accept ghost text on Enter**. Hold **Shift** with a launch shortcut to use the opposite behavior. **Ctrl+Enter** opens a new window where supported, **Alt+Enter** runs as another user, and **Ctrl+Alt+Enter** runs elevated. **Shift+Enter** opens a selected file path in a terminal instead. Use **Tab** or **Right Arrow** to accept a completion, and **Esc** to close the launcher. The default activation shortcut is **Alt+Space**.
 
 You can also type an executable path to launch it directly. Windows supports `.exe`, `.com`, `.bat`, and `.cmd` files, and resolves command names from `PATH`; macOS supports executable files and `.app` bundles, while Linux supports executable files.
 

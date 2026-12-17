@@ -71,6 +71,12 @@
 									   Foreground="{DynamicResource ThemeText}" />
 							<ItemsControl ItemsSource="{Binding CommandInputKeyboardShortcuts}"
 										  ItemTemplate="{StaticResource KeyboardShortcutTemplate}" />
+							<TextBlock Text="Enter key combinations" FontWeight="SemiBold"
+									   Foreground="{DynamicResource ThemeText}" />
+							<TextBlock Text="Hold Shift with a launch shortcut to invert the configured ghost-text behavior. A selected file path takes precedence for Shift+Enter."
+									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
+							<ItemsControl ItemsSource="{Binding EnterKeyboardShortcuts}"
+										  ItemTemplate="{StaticResource KeyboardShortcutTemplate}" />
 							<StackPanel IsVisible="{Binding HasCommandKeyboardShortcuts}" Spacing="6">
 								<TextBlock Text="Command shortcuts" FontWeight="SemiBold"
 										   Foreground="{DynamicResource ThemeText}" />
