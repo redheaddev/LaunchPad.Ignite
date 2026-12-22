@@ -19,7 +19,7 @@ on:
           - linux
           - macos
       architecture:
-        description: Architecture to package
+        description: Architecture to package (all uses macOS x64)
         required: true
         default: all
         type: choice
@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.architecture == 'x64' && '[{"runner":"macos-15-intel","rid":"osx-x64"}]' || inputs.architecture == 'arm64' && '[{"runner":"macos-15","rid":"osx-arm64"}]' || '[{"runner":"macos-15-intel","rid":"osx-x64"},{"runner":"macos-15","rid":"osx-arm64"}]') }}
+        include: ${{ fromJSON(inputs.architecture == 'arm64' && '[{"runner":"macos-15","rid":"osx-arm64"}]' || '[{"runner":"macos-15-intel","rid":"osx-x64"}]') }}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4

@@ -68,7 +68,7 @@ dotnet test LaunchPad.Ignite.Tests/LaunchPad.Ignite.Tests.csproj
 
 ## Package all platforms
 
-The `Package all platforms` GitHub Actions workflow builds packages on native runners for Windows x64 and ARM64, Linux x64 and ARM64, and macOS x64 and ARM64. Run it manually from the Actions tab to create downloadable build artifacts without publishing a release. To publish a release, run `./scripts/release.ps1`; it increments the patch version, commits the version bump, creates a matching annotated tag, and pushes the current branch and tag to `origin`. Use `-Version 1.2.3` to choose a version explicitly or `-WhatIf` to preview the operation. The script requires a clean working tree. After all platform builds succeed, the workflow creates a GitHub Release with generated notes and attaches the packages.
+The `Package all platforms` GitHub Actions workflow builds packages on native runners for Windows x64 and ARM64, Linux x64 and ARM64, and macOS x64 by default. To build a macOS ARM64 package, run the workflow manually and select the ARM64 architecture. Manual runs create downloadable build artifacts without publishing a release. To publish a release, run `./scripts/release.ps1`; it increments the patch version, commits the version bump, creates a matching annotated tag, and pushes the current branch and tag to `origin`. Use `-Version 1.2.3` to choose a version explicitly or `-WhatIf` to preview the operation. The script requires a clean working tree. After all default platform builds succeed, the workflow creates a GitHub Release with generated notes and attaches the packages.
 
 The macOS artifacts are ZIPs containing versioned `.app` bundles. The Linux artifacts are architecture-specific tarballs. Windows artifacts are per-user Inno Setup installers.
 
