@@ -12,6 +12,27 @@ namespace LaunchPad.Ignite.Tests;
 public sealed class AddonPackageServiceTests
 {
     [Fact]
+    public void SnippetArgumentListsRoundTripThroughAddonPackage()
+    {
+        using var directory = new TemporaryDirectory();
+        var source = CreateService(Path.Combine(directory.Path, "source"), out _, out var snippets);
+        snippets.Save("deploy", "powershell", ["project", "repo"], [], "Write-Output $env:project",
+            new Dictionary<string, string>
+            {
+                ["project"] = "enum:ado:project",
+                ["repo"] = "@ado:repos(<project>)"
+            });
+        var archivePath = Path.Combine(directory.Path, "snippet-addon.zip");
+        source.CreatePackage(archivePath, "snippet-addon", "Snippet Add-on", "1.0.0", [], ["deploy"], [], []);
+        var destination = CreateService(Path.Combine(directory.Path, "destination"), out _, out var installed);
+
+        destination.Install(archivePath, destination.Preview(archivePath), ImportConflictPolicy.SkipExisting);
+
+        Assert.Equal("enum:ado:project", installed.Find("deploy")!.Metadata.ArgumentLists["project"]);
+        Assert.Equal("@ado:repos(<project>)", installed.Find("deploy")!.Metadata.ArgumentLists["repo"]);
+    }
+
+    [Fact]
     public void PreviewValidatesBundleAndReportsExistingContentConflicts()
     {
         using var directory = new TemporaryDirectory();

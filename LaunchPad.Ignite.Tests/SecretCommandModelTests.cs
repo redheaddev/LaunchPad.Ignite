@@ -622,7 +622,7 @@ public class SecretCommandModelTests
         Assert.True(state.IsChecklistActive);
         state = session.HandleKey(CommandInputKey.Tab);
         Assert.Equal("secret shell existing", state.InputText);
-        Assert.Equal(",addedLater", state.GhostText);
+        Assert.Empty(state.GhostText);
         state = session.HandleKey(CommandInputKey.Down);
         state = session.HandleKey(CommandInputKey.Tab);
         Assert.Equal("secret shell existing,addedLater", state.InputText);

@@ -366,7 +366,7 @@ public partial class MainViewModel : ViewModelBase
         _macroStore = new MacroStore(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LaunchPad.Ignite", "macros"),
             _profileSettingsStore);
-        var valueProvider = new CommandSchemaValueProvider(
+        var schemaValueProvider = new CommandSchemaValueProvider(
             schema,
             new CompositeArgumentValueProvider(
                 new SnippetNamesArgumentValueProvider(_snippetStore),
@@ -379,6 +379,7 @@ public partial class MainViewModel : ViewModelBase
                 new ExtensionPackageNamesArgumentValueProvider(extensionPackageManager),
                 new ExtensionIdsArgumentValueProvider(extensionIds),
                 new InstalledComponentIdsArgumentValueProvider(componentIds, _extensionStateStore)));
+        var valueProvider = new SnippetArgumentValueProvider(_snippetStore, schemaValueProvider);
         var commandListFunctionValueProvider = new CommandListFunctionValueProvider(
             schema.Functions,
             extensions.ListFunctionExecutors);
@@ -2583,6 +2584,11 @@ public sealed record CompletionOptionViewModel(
         if (_macroCompletionSession.TryGetUsageText(inputText, out var macroUsage))
         {
             return ($"Usage: {macroUsage}", macroUsage);
+        }
+
+        if (SnippetCompletion.TryGetUsageText(inputText, _snippetStore, out var snippetUsage))
+        {
+            return ($"Usage: {snippetUsage}", snippetUsage);
         }
 
         var tokens = _tokenizer.Tokenize(inputText);

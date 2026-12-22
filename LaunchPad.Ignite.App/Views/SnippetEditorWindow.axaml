@@ -8,7 +8,7 @@
 		MinHeight="520"
 		CanResize="True"
 		WindowStartupLocation="CenterOwner">
-	<Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="22" RowSpacing="12">
+	<Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" Margin="22" RowSpacing="12">
 		<TextBox x:Name="NameBox" Grid.Row="0" IsReadOnly="True" Watermark="Name" />
 		<Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="12">
 			<StackPanel Spacing="6">
@@ -24,12 +24,16 @@
 			</StackPanel>
 		</Grid>
 		<StackPanel Grid.Row="2" Spacing="6">
+			<TextBlock Text="Argument lists (optional, comma-separated)" />
+			<TextBox x:Name="ArgumentListsBox" PlaceholderText="project=enum:ado:project, repo=@ado:repos(&lt;project&gt;)" />
+		</StackPanel>
+		<StackPanel Grid.Row="3" Spacing="6">
 			<TextBlock Text="Allowed stored secrets" />
 			<ScrollViewer Height="90" VerticalScrollBarVisibility="Auto">
 				<StackPanel x:Name="SecretsPanel" Spacing="4" />
 			</ScrollViewer>
 		</StackPanel>
-		<Grid Grid.Row="3" RowDefinitions="Auto,*" RowSpacing="6">
+		<Grid Grid.Row="4" RowDefinitions="Auto,*" RowSpacing="6">
 			<TextBlock Text="Script" />
 			<TextBox x:Name="ScriptBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="NoWrap"
 					 FontFamily="Cascadia Mono, Consolas" VerticalContentAlignment="Top"
@@ -37,7 +41,8 @@
 					 ScrollViewer.VerticalScrollBarVisibility="Auto"
 					 ScrollViewer.HorizontalScrollBarVisibility="Auto" />
 		</Grid>
-		<StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+		<TextBlock x:Name="ValidationMessage" Grid.Row="5" TextWrapping="Wrap" Foreground="Red" />
+		<StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
 			<Button Content="Cancel" Click="Cancel_Click" />
 			<Button Content="Save" IsDefault="True" Click="Save_Click" />
 		</StackPanel>

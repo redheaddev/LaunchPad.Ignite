@@ -27,7 +27,8 @@ public sealed class CommandSchemaValueProvider : IArgumentValueProvider, IArgume
         {
             var list = _schema.Lists.FirstOrDefault(list =>
                 string.Equals(list.Type, "enum", StringComparison.OrdinalIgnoreCase)
-                && string.Equals(list.Name, name, StringComparison.OrdinalIgnoreCase));
+                && (string.Equals(list.Name, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(list.QualifiedName, name, StringComparison.OrdinalIgnoreCase)));
             if (list is null)
             {
                 return Array.Empty<string>();

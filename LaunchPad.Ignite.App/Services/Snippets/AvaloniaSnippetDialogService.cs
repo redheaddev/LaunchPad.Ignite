@@ -51,4 +51,25 @@ public sealed class AvaloniaSnippetDialogService : ISnippetDialogService
             ? mainWindow.ShowSnippetArgumentsAsync(dialog)
             : dialog.ShowDialog<IReadOnlyDictionary<string, string>?>(owner);
     }
+
+    public async Task<bool> ShowPreviewAsync(string name, string type, string script)
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop
+            || desktop.MainWindow is not { } owner)
+        {
+            return false;
+        }
+
+        var dialog = new SnippetPreviewWindow(name, type, script);
+        if (owner is MainWindow mainWindow)
+        {
+            await mainWindow.ShowSnippetPreviewAsync(dialog);
+        }
+        else
+        {
+            await dialog.ShowDialog(owner);
+        }
+
+        return true;
+    }
 }

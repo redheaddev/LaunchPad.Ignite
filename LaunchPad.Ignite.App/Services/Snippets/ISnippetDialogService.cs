@@ -14,10 +14,15 @@ public interface ISnippetDialogService
     Task<bool> ConfirmRemoveAsync(string name);
 
     Task<IReadOnlyDictionary<string, string>?> ShowArgumentsAsync(string name, IReadOnlyList<string> arguments);
+
+    Task<bool> ShowPreviewAsync(string name, string type, string script);
 }
 
 public sealed record SnippetEditorResult(
     string Type,
     IReadOnlyList<string> Arguments,
     IReadOnlyList<string> AllowedSecrets,
-    string Script);
+    string Script)
+{
+    public IReadOnlyDictionary<string, string> ArgumentLists { get; init; } = new Dictionary<string, string>();
+}

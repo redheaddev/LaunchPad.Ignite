@@ -12,6 +12,8 @@ using LaunchPad.Ignite.App.Services.Snippets;
 using LaunchPad.Ignite.App.Services.Secrets;
 using LaunchPad.Ignite.App.Services.Terminals;
 using LaunchPad.Ignite.Core.Execution;
+using LaunchPad.Ignite.Core.Completion;
+using LaunchPad.Ignite.Core.Lists;
 using LaunchPad.Ignite.Core.Parsing;
 using LaunchPad.Ignite.Core.Schema;
 
@@ -126,6 +128,134 @@ public sealed class SnippetSupportTests
     }
 
     [Fact]
+    public void ArgumentListReferencesPersistAndRejectUndeclaredArguments()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        store.Save("deploy", "powershell", ["project"], [], "Write-Output $env:project",
+            new Dictionary<string, string> { ["project"] = "enum:ado:project" });
+
+        Assert.Equal("enum:ado:project", store.Find("deploy")!.Metadata.ArgumentLists["project"]);
+        Assert.Throws<ArgumentException>(() => store.Save("deploy", "powershell", ["project"], [], "script",
+            new Dictionary<string, string> { ["branch"] = "enum:ado:project" }));
+        Assert.Throws<ArgumentException>(() => store.Save("deploy", "powershell", ["project"], [], "script",
+            new Dictionary<string, string> { ["project"] = "enum:" }));
+        Assert.Equal("enum:ado:project", store.Find("deploy")!.Metadata.ArgumentLists["project"]);
+    }
+
+    [Fact]
+    public void ArgumentListParserHandlesMultipleFunctionDependencies()
+    {
+        var mappings = SnippetArgumentListParser.Parse(
+            "project=enum:ado:project, repo=@ado:repos(<project>), branch=@ado:branches(<project>, <repo>)");
+
+        Assert.Equal("enum:ado:project", mappings["project"]);
+        Assert.Equal("@ado:repos(<project>)", mappings["repo"]);
+        Assert.Equal("@ado:branches(<project>, <repo>)", mappings["branch"]);
+        Assert.Throws<ArgumentException>(() => SnippetArgumentListParser.Parse("repo=@ado:repos(<project>"));
+        Assert.Throws<ArgumentException>(() => SnippetArgumentListParser.Parse("repo=@ado:repos(<project>), REPO=enum:other"));
+    }
+
+    [Theory]
+    [InlineData("run")]
+    [InlineData("show")]
+    public void DependentListFunctionUsesPreviouslySuppliedSnippetArguments(string action)
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        var lists = SnippetArgumentListParser.Parse("project=enum:ado:project, repo=@ado:repos(<project>)");
+        store.Save("deploy", "powershell", ["project", "repo"], [], "Write-Output $env:repo", lists);
+        Assert.Equal("@ado:repos(<project>)", store.Find("deploy")!.Metadata.ArgumentLists["repo"]);
+        Assert.Throws<ArgumentException>(() => store.Save(
+            "bad", "powershell", ["repo"], [], "script",
+            new Dictionary<string, string> { ["repo"] = "@ado:repos(<project>)" }));
+        var function = new CommandFunctionDefinition(
+            "repos", null, [new CommandFunctionParameterDefinition("project")],
+            Namespace: "ado", ReturnType: CommandFunctionReturnType.List)
+        {
+            MatchMode = ListMatchMode.Contains
+        };
+        var schema = new CommandSchema(
+            [new CommandListDefinition("enum", "project", ["Architecture", "Claims"], Namespace: "ado")],
+            [SnippetCommandDefinition.Definition])
+        {
+            Functions = [function]
+        };
+        var provider = new SnippetArgumentValueProvider(store, new CommandSchemaValueProvider(
+            schema, new SnippetNamesArgumentValueProvider(store)));
+        var functions = new FakeRepoListFunctionProvider();
+        var catalog = new CommandCatalog(schema, ["snippet"]);
+        var session = new CommandCompletionSession(catalog, provider, functions: schema.Functions,
+            listFunctionValueProvider: functions);
+
+        Assert.Empty(session.UpdateInputText($"snippet {action} deploy repo=").Items);
+        Assert.Equal(0, functions.CallCount);
+        Assert.Empty(session.UpdateInputText($"snippet {action} deploy project= repo=").Items);
+        Assert.Equal(0, functions.CallCount);
+        Assert.Empty(session.UpdateInputText($"snippet {action} deploy project=aim").Items);
+        var state = session.UpdateInputText($"snippet {action} deploy project=Architecture repo=gni");
+        Assert.Equal(["Ignite"], state.Items.Select(item => item.Value));
+        Assert.Equal("ado:repos", functions.Name);
+        Assert.Equal(["Architecture"], functions.Arguments);
+        var selected = session.HandleKey(CommandInputKey.Tab);
+        Assert.Equal($"snippet {action} deploy project=Architecture repo=Ignite", selected.InputText);
+        Assert.Equal(CommandParseStatus.Valid, new CommandLineParser(catalog, provider).Parse(selected.InputText).Status);
+        session.UpdateInputText($"snippet {action} project=Claims name=deploy repo=");
+        Assert.Equal(["Claims"], functions.Arguments);
+    }
+
+    [Fact]
+    public void DependentListRefreshDisplaysResultsAfterTheyLoad()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        store.Save("deploy", "powershell", ["project", "repo"], [], "script",
+            new Dictionary<string, string> { ["repo"] = "@ado:repos(<project>)" });
+        var schema = new CommandSchema([], [SnippetCommandDefinition.Definition]);
+        var provider = new SnippetArgumentValueProvider(store, new CommandSchemaValueProvider(schema));
+        var functionProvider = new FakeRepoListFunctionProvider { IsReady = false };
+        var session = new CommandCompletionSession(new CommandCatalog(schema, ["snippet"]), provider,
+            listFunctionValueProvider: functionProvider);
+
+        Assert.Empty(session.UpdateInputText("snippet show deploy project=Architecture repo=").Items);
+        functionProvider.IsReady = true;
+        var refreshed = session.RefreshListFunctionValues();
+
+        Assert.Equal(["Ignite", "Other"], refreshed.Items.Select(item => item.Value));
+    }
+
+    [Theory]
+    [InlineData("show")]
+    [InlineData("run")]
+    public void NamedSnippetArgumentsCompleteFromConfiguredNamespacedEnum(string action)
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        store.Save("deploy", "powershell", ["project", "branch"], [], "Write-Output $env:project",
+            new Dictionary<string, string> { ["project"] = "enum:ado:project" });
+        var schema = new CommandSchema(
+            [new CommandListDefinition("enum", "project", ["Architecture", "Claims"], Namespace: "ado")],
+            [SnippetCommandDefinition.Definition]);
+        var provider = new SnippetArgumentValueProvider(store, new CommandSchemaValueProvider(
+            schema, new SnippetNamesArgumentValueProvider(store)));
+        var catalog = new CommandCatalog(schema, ["snippet"]);
+        var session = new CommandCompletionSession(catalog, provider);
+
+        var state = session.UpdateInputText($"snippet {action} deploy branch=main project=cl");
+
+        Assert.Equal(["Claims"], state.Items.Select(item => item.Value));
+        var selected = session.HandleKey(CommandInputKey.Tab);
+        Assert.Equal($"snippet {action} deploy branch=main project=Claims", selected.InputText);
+        var parsed = new CommandLineParser(catalog, provider).Parse(selected.InputText);
+        Assert.Equal(CommandParseStatus.Valid, parsed.Status);
+        Assert.Equal("Claims", parsed.ParsedCommand!.Arguments["project"]);
+        Assert.Empty(session.UpdateInputText($"snippet {action} deploy branch=").Items);
+        Assert.Equal(["Architecture", "Claims"], session.UpdateInputText($"snippet {action} name=deploy project=").Items.Select(item => item.Value));
+        Assert.Equal(CommandParseStatus.Valid, new CommandLineParser(catalog, provider)
+            .Parse($"snippet {action} deploy project=custom").Status);
+    }
+
+    [Fact]
     public void CaretFilterMatchesSnippetNamesAndBuildsRunCommand()
     {
         var matches = SnippetCompletion.Filter(["build", "Deploy", "destroy"], " ^de ");
@@ -133,6 +263,34 @@ public sealed class SnippetSupportTests
         Assert.Equal(["Deploy", "destroy"], matches);
         Assert.Empty(SnippetCompletion.Filter(["build"], "build"));
         Assert.Equal("snippet run Deploy", SnippetCompletion.BuildRunCommand("Deploy"));
+    }
+
+    [Theory]
+    [InlineData("snippet run deploy", "snippet run deploy project=<project> branch=<branch>")]
+    [InlineData("snippet show deploy project=claims", "snippet show deploy project=<project> branch=<branch>")]
+    [InlineData("SNIPPET SHOW name=DEPLOY", "snippet show deploy project=<project> branch=<branch>")]
+    [InlineData("snippet show project=claims name=deploy", "snippet show deploy project=<project> branch=<branch>")]
+    public void UsageIncludesDeclaredNamedArguments(string input, string expected)
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        store.Save("deploy", "powershell", ["project", "branch"], [], "Write-Output $env:project");
+
+        Assert.True(SnippetCompletion.TryGetUsageText(input, store, out var usage));
+        Assert.Equal(expected, usage);
+    }
+
+    [Fact]
+    public void UsageFallsBackForUnknownSnippetAndOtherActions()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        store.Save("deploy", "powershell", [], [], "Write-Output 'ok'");
+
+        Assert.False(SnippetCompletion.TryGetUsageText("snippet show unknown", store, out _));
+        Assert.False(SnippetCompletion.TryGetUsageText("snippet edit deploy", store, out _));
+        Assert.True(SnippetCompletion.TryGetUsageText("snippet show deploy", store, out var usage));
+        Assert.Equal("snippet show deploy", usage);
     }
 
     [Theory]
@@ -152,6 +310,55 @@ public sealed class SnippetSupportTests
 
         Assert.All(actions, action => Assert.Equal(ListSelectionMode.Single, action.Arguments[0].ListMode));
         Assert.True(actions.Single(action => action.Name == "set").Arguments[0].AllowCustomValues);
+        Assert.True(actions.Single(action => action.Name == "show").AllowAdditionalNamedArguments);
+    }
+
+    [Theory]
+    [InlineData("powershell", "$env:PROJECT / ${env:PROJECT} / $env:OTHER", "resolved / resolved / $env:OTHER")]
+    [InlineData("shell", "$PROJECT / ${PROJECT} / $OTHER", "resolved / resolved / $OTHER")]
+    public void ParameterResolverSubstitutesDeclaredValuesAndRedactsAllowedSecrets(
+        string type,
+        string script,
+        string expected)
+    {
+        var resolved = SnippetParameterResolver.Resolve(
+            type,
+            script,
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["PROJECT"] = "resolved" },
+            ["TOKEN"]);
+
+        Assert.Equal(expected, resolved);
+    }
+
+    [Fact]
+    public async Task ShowResolvesInlineAndPromptedArgumentsAndMasksSecrets()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new SnippetStore(directory.Path);
+        store.Save("deploy", "powershell", ["PROJECT", "ENVIRONMENT"], ["TOKEN"],
+            "Write-Output \"$env:PROJECT $env:ENVIRONMENT $env:TOKEN\"");
+        var dialog = new FakeSnippetDialogService(new Dictionary<string, string>
+        {
+            ["ENVIRONMENT"] = "test"
+        });
+        var model = new SnippetCommandModel(
+            store,
+            new FakeSecretStore(new Dictionary<string, string>()),
+            dialog,
+            new FakeSecretAccessGate(),
+            new FakeSecretEntryDialogService(null),
+            new FakeTerminalLauncher());
+
+        var result = await model.ExecuteAsync(CreateCommand(
+            "show",
+            "deploy",
+            ("PROJECT", "ignite")));
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(["ENVIRONMENT"], dialog.RequestedArguments);
+        Assert.Equal("deploy", dialog.PreviewName);
+        Assert.Equal("powershell", dialog.PreviewType);
+        Assert.Equal("Write-Output \"ignite test [REDACTED]\"", dialog.PreviewScript);
     }
 
     [Fact]
@@ -260,9 +467,15 @@ public sealed class SnippetSupportTests
     }
 
     private static ParsedCommand CreateRunCommand(string name, params (string Name, string Value)[] arguments)
+        => CreateCommand("run", name, arguments);
+
+    private static ParsedCommand CreateCommand(
+        string actionName,
+        string name,
+        params (string Name, string Value)[] arguments)
     {
         var definition = SnippetCommandDefinition.Definition;
-        var action = definition.Actions.Single(candidate => candidate.Name == "run");
+        var action = definition.Actions.Single(candidate => candidate.Name == actionName);
         var suppliedArguments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["name"] = name
@@ -289,6 +502,12 @@ public sealed class SnippetSupportTests
 
         public IReadOnlyList<string> RequestedArguments { get; private set; } = [];
 
+        public string? PreviewName { get; private set; }
+
+        public string? PreviewType { get; private set; }
+
+        public string? PreviewScript { get; private set; }
+
         public Task<SnippetEditorResult?> ShowEditorAsync(string name, SnippetDefinition? snippet, IReadOnlyList<string> availableSecrets)
             => Task.FromResult<SnippetEditorResult?>(null);
 
@@ -298,6 +517,39 @@ public sealed class SnippetSupportTests
         {
             RequestedArguments = arguments.ToArray();
             return Task.FromResult<IReadOnlyDictionary<string, string>?>(_argumentValues);
+        }
+
+        public Task<bool> ShowPreviewAsync(string name, string type, string script)
+        {
+            PreviewName = name;
+            PreviewType = type;
+            PreviewScript = script;
+            return Task.FromResult(true);
+        }
+    }
+
+    private sealed class FakeRepoListFunctionProvider : ICommandListFunctionValueProvider
+    {
+        public event EventHandler? ValuesChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public int CallCount { get; private set; }
+
+        public string? Name { get; private set; }
+
+        public bool IsReady { get; set; } = true;
+
+        public IReadOnlyList<string> Arguments { get; private set; } = [];
+
+        public IReadOnlyList<CommandListItem> GetOrStart(string functionName, IReadOnlyList<string> arguments)
+        {
+            CallCount++;
+            Name = functionName;
+            Arguments = arguments.ToArray();
+            return IsReady ? [new CommandListItem("Ignite"), new CommandListItem("Other")] : [];
         }
     }
 

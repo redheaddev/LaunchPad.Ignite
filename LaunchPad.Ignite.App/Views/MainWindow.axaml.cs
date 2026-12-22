@@ -315,6 +315,19 @@ public partial class MainWindow : Window
         }
     }
 
+    internal async Task ShowSnippetPreviewAsync(SnippetPreviewWindow dialog)
+    {
+        _secretDialogIsOpen = true;
+        try
+        {
+            await dialog.ShowDialog(this);
+        }
+        finally
+        {
+            _secretDialogIsOpen = false;
+        }
+    }
+
     internal void SetPendingCaretIndex(int caretIndex)
         => _pendingCaretIndex = DataContext is MainViewModel viewModel
             ? viewModel.GetCommandInputCaretIndex(caretIndex)

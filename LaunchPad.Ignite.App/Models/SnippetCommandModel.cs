@@ -55,6 +55,7 @@ public sealed class SnippetCommandModel : ICommandModel, IAsyncCommandExecutor
                 "remove" => await RemoveAsync(name),
                 "rename" => Rename(name, newName),
                 "run" => await RunAsync(name, command.Arguments),
+                "show" => await ShowAsync(name, command.Arguments),
                 _ => new CommandExecutionResult(false, $"Unknown snippet action '{command.Action.Name}'.")
             };
         }
@@ -164,6 +165,71 @@ public sealed class SnippetCommandModel : ICommandModel, IAsyncCommandExecutor
         }
     }
 
+    private async Task<CommandExecutionResult> ShowAsync(
+        string name,
+        IReadOnlyDictionary<string, string> suppliedArguments)
+    {
+        var snippet = _snippetStore.Find(name);
+        if (snippet is null)
+        {
+            return new CommandExecutionResult(false, $"Snippet '{name}' was not found.");
+        }
+
+        var declaredArguments = snippet.Metadata.Arguments;
+        var argumentValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (argumentName, value) in suppliedArguments)
+        {
+            if (string.Equals(argumentName, "name", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!declaredArguments.Contains(argumentName, StringComparer.OrdinalIgnoreCase))
+            {
+                return new CommandExecutionResult(false, $"Snippet '{name}' does not declare an argument named '{argumentName}'.");
+            }
+
+            argumentValues.Add(argumentName, value);
+        }
+
+        var missingArguments = declaredArguments
+            .Where(argument => !argumentValues.ContainsKey(argument))
+            .ToArray();
+        if (missingArguments.Length > 0)
+        {
+            var promptedValues = await _dialogService.ShowArgumentsAsync(name, missingArguments);
+            if (promptedValues is null)
+            {
+                return new CommandExecutionResult(false, "Snippet preview canceled.");
+            }
+
+            foreach (var (argumentName, value) in promptedValues)
+            {
+                argumentValues[argumentName] = value;
+            }
+        }
+
+        foreach (var argument in declaredArguments)
+        {
+            if (!argumentValues.ContainsKey(argument))
+            {
+                return new CommandExecutionResult(false, $"A value for snippet argument '{argument}' is required.");
+            }
+        }
+
+        var resolvedScript = SnippetParameterResolver.Resolve(
+            snippet.Metadata.Type,
+            snippet.Script,
+            argumentValues,
+            snippet.Metadata.AllowedSecrets);
+        if (!await _dialogService.ShowPreviewAsync(name, snippet.Metadata.Type, resolvedScript))
+        {
+            return new CommandExecutionResult(false, "Unable to open the snippet preview.");
+        }
+
+        return new CommandExecutionResult(true, $"Opened snippet preview for '{name}'.");
+    }
+
     private async Task<CommandExecutionResult> EditAsync(string name, bool requireExisting = false)
     {
         var snippet = _snippetStore.Find(name);
@@ -178,7 +244,7 @@ public sealed class SnippetCommandModel : ICommandModel, IAsyncCommandExecutor
             return new CommandExecutionResult(false, "Snippet editing canceled.");
         }
 
-        _snippetStore.Save(name, result.Type, result.Arguments, result.AllowedSecrets, result.Script);
+        _snippetStore.Save(name, result.Type, result.Arguments, result.AllowedSecrets, result.Script, result.ArgumentLists);
         return new CommandExecutionResult(true, $"Saved snippet '{name}'.");
     }
 

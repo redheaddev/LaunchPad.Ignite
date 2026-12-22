@@ -632,7 +632,7 @@ public sealed class AddonPackageService
                 var script = ReadText(entries[$"snippets/{snippetName}/{scriptFileName}"]);
                 previousSnippets[snippetName] = _snippetStore.Find(snippetName);
                 installedSnippetNames.Add(snippetName);
-                _snippetStore.Save(metadata.Name, metadata.Type, metadata.Arguments, metadata.AllowedSecrets, script);
+                _snippetStore.Save(metadata.Name, metadata.Type, metadata.Arguments, metadata.AllowedSecrets, script, metadata.ArgumentLists);
             }
 
             foreach (var macroName in preview.MacroNames)
@@ -715,7 +715,7 @@ public sealed class AddonPackageService
                     }
                     else
                     {
-                        _snippetStore.Save(previous.Metadata.Name, previous.Metadata.Type, previous.Metadata.Arguments, previous.Metadata.AllowedSecrets, previous.Script);
+                        _snippetStore.Save(previous.Metadata.Name, previous.Metadata.Type, previous.Metadata.Arguments, previous.Metadata.AllowedSecrets, previous.Script, previous.Metadata.ArgumentLists);
                     }
                 }
                 catch (Exception exception)

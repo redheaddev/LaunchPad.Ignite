@@ -598,18 +598,16 @@ public sealed class CommandCompletionSession
         var ghostCandidate = _resolution.IsChecklist && _resolution.ListMode == ListSelectionMode.Multiple
             ? items.FirstOrDefault(item => !item.IsSelected)
             : highlighted;
-        if (ghostCandidate is not null
+        var awaitingListSeparator = _resolution.IsChecklist
+            && _resolution.ListMode == ListSelectionMode.Multiple
+            && _selectedValues.Count > 0
+            && _listFilter.Length == 0
+            && !_inputText.EndsWith(',');
+        if (!awaitingListSeparator
+            && ghostCandidate is not null
             && TryGetGhostSuffix(ghostCandidate.Value, prefix, out var ghostSuffix))
         {
             ghostText = ghostSuffix;
-            if (_resolution.IsChecklist
-                && _resolution.ListMode == ListSelectionMode.Multiple
-                && _selectedValues.Count > 0
-                && _listFilter.Length == 0
-                && !_inputText.EndsWith(','))
-            {
-                ghostText = "," + ghostText;
-            }
         }
         return new CommandCompletionState(
             _inputText,

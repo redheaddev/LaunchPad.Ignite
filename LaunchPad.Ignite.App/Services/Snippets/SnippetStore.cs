@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using LaunchPad.Ignite.App.Models;
 using LaunchPad.Ignite.App.Services.Profiles;
+using LaunchPad.Ignite.Core.Schema;
 
 namespace LaunchPad.Ignite.App.Services.Snippets;
 
@@ -80,6 +81,15 @@ public sealed class SnippetStore
         IEnumerable<string> arguments,
         IEnumerable<string> allowedSecrets,
         string script)
+        => Save(name, type, arguments, allowedSecrets, script, new Dictionary<string, string>());
+
+    public SnippetDefinition Save(
+        string name,
+        string type,
+        IEnumerable<string> arguments,
+        IEnumerable<string> allowedSecrets,
+        string script,
+        IReadOnlyDictionary<string, string> argumentLists)
     {
         var normalizedName = NormalizeName(name);
         var normalizedType = NormalizeType(type);
@@ -101,7 +111,10 @@ public sealed class SnippetStore
             normalizedName,
             normalizedType,
             normalizedArguments,
-            normalizedSecrets);
+            normalizedSecrets)
+        {
+            ArgumentLists = NormalizeArgumentLists(normalizedArguments, argumentLists)
+        };
         var directory = GetSnippetDirectory(metadata.Name);
         Directory.CreateDirectory(directory);
         var metadataPath = Path.Combine(directory, MetadataFileName);
@@ -291,7 +304,7 @@ public sealed class SnippetStore
 
     private static void ValidateMetadata(SnippetMetadata metadata)
     {
-        if (metadata.Arguments is null || metadata.AllowedSecrets is null)
+        if (metadata.Arguments is null || metadata.AllowedSecrets is null || metadata.ArgumentLists is null)
         {
             throw new ArgumentException("Snippet argument and secret lists are required.");
         }
@@ -300,10 +313,47 @@ public sealed class SnippetStore
         NormalizeType(metadata.Type);
         var arguments = NormalizeIdentifiers(metadata.Arguments, "argument");
         var secrets = NormalizeIdentifiers(metadata.AllowedSecrets, "allowed secret");
+        NormalizeArgumentLists(arguments, metadata.ArgumentLists);
         if (arguments.Intersect(secrets, StringComparer.OrdinalIgnoreCase).Any())
         {
             throw new ArgumentException("Snippet argument names must not overlap allowed secret names.");
         }
+    }
+
+    internal static IReadOnlyDictionary<string, string> NormalizeArgumentLists(
+        IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string> argumentLists)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, reference) in argumentLists)
+        {
+            if (!arguments.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException($"List reference names undeclared snippet argument '{name}'.");
+            }
+
+            var isEnum = !string.IsNullOrWhiteSpace(reference)
+                && reference.StartsWith("enum:", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(reference[5..])
+                && !reference.Any(char.IsWhiteSpace);
+            var isFunction = CommandListFunctionCall.TryParse(reference, out var function);
+            if (!isEnum && !isFunction)
+            {
+                throw new ArgumentException($"Argument '{name}' must reference an enum list or a list function, for example @ado:repos(<project>).");
+            }
+
+            if (isFunction && function.ArgumentNames.Any(argument => !arguments.Contains(argument, StringComparer.OrdinalIgnoreCase)))
+            {
+                throw new ArgumentException($"List function for '{name}' references an undeclared snippet argument.");
+            }
+
+            if (!result.TryAdd(name, reference.Trim()))
+            {
+                throw new ArgumentException($"List references repeat snippet argument '{name}'.");
+            }
+        }
+
+        return result;
     }
 
     private static string NormalizeName(string name)

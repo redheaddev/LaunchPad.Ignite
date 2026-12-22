@@ -147,10 +147,20 @@
 						<StackPanel Margin="12,8,8,12" Spacing="8">
 							<TextBlock Text="Type ^ to filter saved snippets. Tab or Right Arrow accepts a suggestion and inserts snippet run &lt;name&gt;. Snippets run in a terminal and can declare arguments and explicitly allowed secrets."
 									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
-							<TextBlock Text="Use snippet set, snippet edit, snippet run, snippet rename, and snippet remove to manage snippets."
+							<TextBlock Text="Use snippet set, snippet edit, snippet run, snippet show, snippet rename, and snippet remove to manage snippets. The show action prompts for missing arguments and opens a preview with argument references resolved; allowed secrets are redacted. Use Copy in the preview to copy the displayed text."
 									   FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap"
 									   Foreground="{DynamicResource ThemeText}" />
-							<TextBlock Text="Examples:&#x0A;snippet set greet&#x0A;snippet run greet name=Sam&#x0A;snippet rename greet welcome&#x0A;snippet remove welcome"
+							<TextBlock Text="In the editor, declare argument environment variable names in Arguments, separated by commas (for example, project, repo, orgUrl). Avoid name: it identifies the snippet itself. Provide values as argument=value after the snippet name; quote values containing spaces. Missing arguments are requested when you run or show the snippet."
+									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
+							<TextBlock Text="Arguments are available to the script as environment variables: use $env:repo or ${env:repo} in PowerShell, and $repo or ${repo} in shell scripts. Use the same casing in shell scripts. LaunchPad variables are not expanded in the script: pass one as an argument, such as orgUrl=$ado:orgUrl, then use $env:orgUrl in PowerShell."
+									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
+							<TextBlock Text="In the snippet editor, associate an argument with an enum list using project=enum:ado:project in Argument lists. Typing project= after the snippet name then suggests values from that list. Custom values are still allowed."
+									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
+							<TextBlock Text="For dependent lists, use repo=@ado:repos(&lt;project&gt;). Enter project=value before repo= so the repository list can load for that project."
+									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
+							<TextBlock Text="Once a snippet is selected, usage shows its declared arguments, for example project=&lt;project&gt;."
+									   TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryText}" />
+							<TextBlock Text="Examples:&#x0A;snippet set deploy&#x0A;snippet run deploy project=architecture repo=Ignite orgUrl=$ado:orgUrl&#x0A;snippet show deploy project=&quot;My Project&quot; repo=Ignite orgUrl=$ado:orgUrl&#x0A;snippet rename deploy release&#x0A;snippet remove release"
 									   FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap"
 									   Foreground="{DynamicResource ThemeText}" />
 						</StackPanel>

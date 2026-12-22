@@ -44,6 +44,15 @@ public static class SnippetCommandDefinition
                 [new CommandArgumentDefinition("name", Ref: "list:snippets", ListMode: ListSelectionMode.Single)])
             {
                 AllowAdditionalNamedArguments = true
+            },
+            new CommandActionDefinition(
+                "show",
+                "Show a stored snippet with resolved argument values",
+                "snippet show <name>",
+                "snippet",
+                [new CommandArgumentDefinition("name", Ref: "list:snippets", ListMode: ListSelectionMode.Single)])
+            {
+                AllowAdditionalNamedArguments = true
             }
         ]) { Handler = "snippet" };
 }

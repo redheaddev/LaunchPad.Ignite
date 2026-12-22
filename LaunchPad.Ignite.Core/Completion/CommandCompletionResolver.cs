@@ -251,29 +251,37 @@ internal sealed class CommandCompletionResolver
         var precedingTokenCount = currentArgumentToken is null ? argumentTokens.Length : argumentTokens.Length - 1;
         var precedingArguments = GetArgumentValues(action, argumentTokens.Take(precedingTokenCount));
         var currentNamedArgument = currentArgumentToken is null ? null : GetNamedArgument(action, currentArgumentToken.Value);
+        var equalsIndex = currentArgumentToken?.Value.IndexOf('=') ?? -1;
+        var additionalArgument = currentNamedArgument is null
+            && action.AllowAdditionalNamedArguments
+            && equalsIndex > 0
+            && _valueProvider is IAdditionalNamedArgumentProvider additionalProvider
+                ? additionalProvider.GetArgument(command, action, precedingArguments, currentArgumentToken!.Value[..equalsIndex])
+                : null;
         var argumentIndex = currentNamedArgument?.Index
             ?? GetNextArgumentIndex(action, precedingArguments);
         var currentPrefix = currentArgumentToken is null
             ? string.Empty
-            : currentNamedArgument is null
+            : currentNamedArgument is null && additionalArgument is null
                 ? currentArgumentToken.Value
-                : currentArgumentToken.Value[(currentNamedArgument.Value.EqualsIndex + 1)..];
+                : currentArgumentToken.Value[(equalsIndex + 1)..];
         var tokenStart = currentArgumentToken is null
             ? input.Length
-            : currentNamedArgument is null
+            : currentNamedArgument is null && additionalArgument is null
                 ? currentArgumentToken.Start
-                : currentArgumentToken.Start + currentNamedArgument.Value.EqualsIndex + 1;
-        if (argumentIndex >= action.Arguments.Count)
+                : currentArgumentToken.Start + equalsIndex + 1;
+        if (additionalArgument is null && argumentIndex >= action.Arguments.Count)
         {
             return None(tokenStart);
         }
 
-        var argument = action.Arguments[argumentIndex];
+        var argument = additionalArgument ?? action.Arguments[argumentIndex];
         if (argument.ListFunction is not null)
         {
             if (!CommandListFunctionCall.TryParse(argument.ListFunction, out var functionCall)
                 || _listFunctionValueProvider is null
-                || functionCall.ArgumentNames.Any(name => !precedingArguments.ContainsKey(name)))
+                || functionCall.ArgumentNames.Any(name => !precedingArguments.TryGetValue(name, out var value)
+                    || string.IsNullOrEmpty(value)))
             {
                 return None(tokenStart);
             }
@@ -594,6 +602,12 @@ internal sealed class CommandCompletionResolver
                 if (namedArgument is not null)
                 {
                     values[namedArgument.Name] = token.Value[(equalsIndex + 1)..];
+                    continue;
+                }
+
+                if (action.AllowAdditionalNamedArguments)
+                {
+                    values[token.Value[..equalsIndex]] = token.Value[(equalsIndex + 1)..];
                     continue;
                 }
             }

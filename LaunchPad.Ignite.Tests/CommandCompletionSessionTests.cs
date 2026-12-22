@@ -421,7 +421,7 @@ public class CommandCompletionSessionTests
     }
 
     [Fact]
-    public void RightAcceptsGhostCommaAndNextChecklistValueTogether()
+    public void RightAcceptsNextChecklistValueWithoutTypedComma()
     {
         var session = CreateListSession(ListSelectionMode.Multiple, ["media-1.0.1", "ado-1.0.1", "weather-1.0.0"]);
         session.UpdateInputText("list media-1.0.1");
@@ -430,6 +430,20 @@ public class CommandCompletionSessionTests
 
         Assert.Equal("list media-1.0.1,ado-1.0.1", state.InputText);
         Assert.Equal(state.InputText.Length, state.CaretIndex);
+    }
+
+    [Fact]
+    public void MultiSelectGhostWaitsForCommaAfterCompletedValue()
+    {
+        var session = CreateListSession(ListSelectionMode.Multiple, ["first", "second"]);
+        Assert.Equal("first", session.UpdateInputText("list ").GhostText);
+
+        var selected = session.HandleKey(CommandInputKey.Tab);
+        Assert.Equal("list first", selected.InputText);
+        Assert.Empty(selected.GhostText);
+        Assert.Empty(session.UpdateInputText("list first").GhostText);
+        Assert.Equal("second", session.UpdateInputText("list first,").GhostText);
+        Assert.Equal("cond", session.UpdateInputText("list first,se").GhostText);
     }
 
     [Fact]

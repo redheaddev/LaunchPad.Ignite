@@ -30,6 +30,32 @@ Use the settings and help buttons in the main window for configuration and comma
 
 Enable clipboard history under **Settings > Clipboard**. Run `clipboard list` to show recent entries and their IDs, `clipboard copy <id>` to restore one to the clipboard, or `clipboard clear` to clear the session history after confirmation. History is off by default, held in memory only, and cleared when LaunchPad exits. LaunchPad's expiring secret copies are excluded; disable history before copying other sensitive content.
 
+### Snippet arguments
+
+Use `snippet set deploy` to open the editor. In **Arguments**, declare comma-separated environment variable names, for example `project, repo, orgUrl`. Avoid `name`, which identifies the snippet itself. Reference arguments in the script:
+
+```powershell
+Write-Output "Repository: $env:repo"
+Write-Output "URL: $env:orgUrl/$env:project/_git/$env:repo"
+```
+
+For a shell snippet, use `$repo` or `${repo}` instead, matching the declared casing. LaunchPad variables are not expanded directly inside scripts; pass them as arguments:
+
+```text
+snippet run deploy project=architecture repo=Ignite orgUrl=$ado:orgUrl
+snippet show deploy project="My Project" repo=Ignite orgUrl=$ado:orgUrl
+```
+
+Both commands prompt for omitted arguments. `run` starts the script in a terminal; `show` opens a text preview with argument references substituted and allowed-secret references redacted. Copy copies the displayed preview; it does not execute the script.
+
+Optionally configure **Argument lists** in the editor:
+
+```text
+project=enum:ado:project, repo=@ado:repos(<project>)
+```
+
+For `run` and `show`, typing `project=` suggests project values. Enter `project=value` before `repo=` to load the dependent repository list. List sources provide suggestions; custom values are still accepted. The ADO extension must supply these lists.
+
 ## Build and test
 
 Requirements: .NET 8 SDK and Visual Studio 2022 or later (or another supported .NET development environment).
